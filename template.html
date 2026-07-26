@@ -1,0 +1,713 @@
+<title>Agent usage &amp; quota</title>
+<style>
+  :root {
+    color-scheme: light;
+    --plane:        #f9f9f7;
+    --surface:      #fcfcfb;
+    --ink:          #0b0b0b;
+    --ink-2:        #52514e;
+    --ink-muted:    #898781;
+    --grid:         #e1e0d9;
+    --axis:         #c3c2b7;
+    --hairline:     rgba(11, 11, 11, 0.10);
+    --wash:         rgba(11, 11, 11, 0.035);
+    --s1:           #2a78d6;
+    --s2:           #eb6834;
+    --s3:           #1baf7a;
+    --good:         #0ca30c;
+    --warning:      #fab219;
+    --critical:     #d03b3b;
+    --good-text:    #006300;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --plane:      #0d0d0d;
+      --surface:    #1a1a19;
+      --ink:        #ffffff;
+      --ink-2:      #c3c2b7;
+      --ink-muted:  #898781;
+      --grid:       #2c2c2a;
+      --axis:       #383835;
+      --hairline:   rgba(255, 255, 255, 0.10);
+      --wash:       rgba(255, 255, 255, 0.05);
+      --s1:         #3987e5;
+      --s2:         #d95926;
+      --s3:         #199e70;
+      --good-text:  #0ca30c;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --plane:      #0d0d0d;
+    --surface:    #1a1a19;
+    --ink:        #ffffff;
+    --ink-2:      #c3c2b7;
+    --ink-muted:  #898781;
+    --grid:       #2c2c2a;
+    --axis:       #383835;
+    --hairline:   rgba(255, 255, 255, 0.10);
+    --wash:       rgba(255, 255, 255, 0.05);
+    --s1:         #3987e5;
+    --s2:         #d95926;
+    --s3:         #199e70;
+    --good-text:  #0ca30c;
+  }
+
+  body {
+    margin: 0;
+    background: var(--plane);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 40px 20px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+  .eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin: 0;
+  }
+  h1 {
+    font-size: 30px; line-height: 1.2; font-weight: 650;
+    letter-spacing: -0.015em; margin: 6px 0 0; text-wrap: balance;
+  }
+  h2 { font-size: 17px; font-weight: 620; margin: 0; letter-spacing: -0.005em; }
+  .sub { color: var(--ink-2); margin: 8px 0 0; font-size: 14px; max-width: 68ch; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  header .meta {
+    margin-top: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; color: var(--ink-muted);
+  }
+
+  section { display: flex; flex-direction: column; gap: 16px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .section-head p { margin: 0; font-size: 13px; color: var(--ink-2); max-width: 62ch; }
+
+  .card { background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; padding: 20px; }
+
+  /* --- verdict: the one sentence the page exists to deliver --- */
+  .verdict {
+    display: flex; align-items: flex-start; gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-left: 4px solid var(--axis);
+    border-radius: 10px; padding: 18px 20px;
+  }
+  .verdict.good     { border-left-color: var(--good); }
+  .verdict.warning  { border-left-color: var(--warning); }
+  .verdict.critical { border-left-color: var(--critical); }
+  .verdict .icon { font-size: 20px; line-height: 1.3; flex: none; }
+  .verdict .text { font-size: 17px; font-weight: 560; letter-spacing: -0.005em; }
+  .verdict .aside { font-size: 13px; color: var(--ink-2); margin-top: 3px; font-weight: 400; }
+
+  /* --- quota meters --- */
+  .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .meter { display: flex; flex-direction: column; gap: 10px; }
+  .meter-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .meter-label { font-size: 14px; font-weight: 560; color: var(--ink-2); }
+  .meter-hint { font-size: 12px; color: var(--ink-muted); margin-top: -4px; }
+  .meter-value { font-size: 34px; font-weight: 640; letter-spacing: -0.02em; line-height: 1; }
+  .meter-value span { font-size: 15px; font-weight: 500; color: var(--ink-muted); margin-left: 3px; }
+  .track { height: 10px; border-radius: 5px; background: var(--wash); overflow: hidden; }
+  .fill { height: 100%; border-radius: 5px; transition: width .3s ease; }
+  .meter-foot { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--ink-muted); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 999px;
+    font-size: 12px; font-weight: 560; border: 1px solid transparent;
+  }
+  .pill.good     { color: var(--good-text); background: color-mix(in srgb, var(--good) 12%, transparent); border-color: color-mix(in srgb, var(--good) 32%, transparent); }
+  .pill.warning  { color: var(--ink); background: color-mix(in srgb, var(--warning) 18%, transparent); border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+  .pill.critical { color: var(--critical); background: color-mix(in srgb, var(--critical) 12%, transparent); border-color: color-mix(in srgb, var(--critical) 34%, transparent); }
+
+  .note { border-left: 2px solid var(--axis); padding: 2px 0 2px 14px; font-size: 13px; color: var(--ink-2); }
+  .note code, footer code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px; background: var(--wash); padding: 1px 5px; border-radius: 4px;
+  }
+
+  /* --- stat tiles --- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .tile .k { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+  .tile .v { font-size: 26px; font-weight: 640; letter-spacing: -0.02em; line-height: 1; }
+  .tile .split { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); }
+  .tile .split span { display: inline-flex; align-items: center; gap: 5px; }
+  /* inline-block matters: the dot inside a meter label has no flex parent */
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
+
+  /* --- controls --- */
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button.range, button.ghost {
+    font: inherit; font-size: 13px; padding: 5px 13px; border-radius: 7px;
+    border: 1px solid var(--hairline); background: var(--surface);
+    color: var(--ink-2); cursor: pointer;
+  }
+  button.range[aria-pressed="true"] { background: var(--ink); color: var(--plane); border-color: var(--ink); font-weight: 560; }
+  button.range:hover:not([aria-pressed="true"]), button.ghost:hover { background: var(--wash); color: var(--ink); }
+  button.range:focus-visible, button.ghost:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .tip {
+    position: absolute; pointer-events: none; opacity: 0;
+    transform: translate(-50%, -100%);
+    background: var(--surface); border: 1px solid var(--hairline);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+    border-radius: 8px; padding: 9px 11px;
+    font-size: 12.5px; line-height: 1.5; white-space: nowrap; z-index: 5;
+    transition: opacity .12s ease;
+  }
+  .tip b { font-weight: 620; }
+  .tip .row { display: flex; align-items: center; gap: 7px; justify-content: space-between; }
+  .tip .row em { font-style: normal; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+
+  /* --- table --- */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 8px 14px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-weight: 560; color: var(--ink-muted); border-bottom: 1px solid var(--hairline); font-size: 12px; }
+  tbody tr + tr td { border-top: 1px solid var(--grid); }
+  tbody tr:hover td { background: var(--wash); }
+  tfoot td { border-top: 1px solid var(--axis); font-weight: 620; }
+
+  footer { color: var(--ink-muted); font-size: 12.5px; border-top: 1px solid var(--hairline); padding-top: 20px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow" id="eyebrow"></p>
+    <h1 id="heading"></h1>
+    <p class="sub" id="intro"></p>
+    <p class="meta" id="generated"></p>
+  </header>
+
+  <section id="quota-section">
+    <div class="section-head">
+      <h2 id="quota-heading"></h2>
+      <p id="quota-note"></p>
+    </div>
+    <div id="verdict"></div>
+    <div class="meters" id="meters"></div>
+    <p class="note" id="quota-live-note"></p>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2 id="history-heading"></h2>
+      <p id="history-note"></p>
+    </div>
+    <div class="meters" id="history"></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2 id="cost-heading"></h2>
+      <p id="cost-note"></p>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2 id="daily-heading"></h2>
+      <p id="daily-note"></p>
+    </div>
+    <div class="controls" id="ranges"></div>
+    <div class="card">
+      <div class="legend" id="legend"></div>
+      <div class="chart" id="daily-chart" style="margin-top:14px"><div class="tip" id="daily-tip"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2 id="weekly-heading"></h2><p id="weekly-note"></p></div>
+    <div class="card"><div class="chart" id="weekly-chart"><div class="tip" id="weekly-tip"></div></div></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2 id="models-heading"></h2>
+      <p id="models-note"></p>
+    </div>
+    <div class="card"><div class="chart" id="model-chart"><div class="tip" id="model-tip"></div></div></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2 id="table-heading"></h2>
+      <button class="ghost" id="table-toggle" aria-expanded="false"></button>
+    </div>
+    <div class="tablewrap" id="tablewrap" hidden></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+const DATA = __DATA__;
+const S = DATA.strings;
+
+/* printf-lite: the string table is shared with the Python side, so the same
+   %s / %d / %% placeholders have to work here. */
+function t(key, ...args) {
+  let i = 0;
+  return (S[key] || key).replace(/%%|%[sd]/g, m =>
+    m === "%%" ? "%" : String(args[i++] ?? ""));
+}
+
+const AGENT_META = {
+  claude: { label: "Claude Code", color: "var(--s1)" },
+  codex:  { label: "Codex",       color: "var(--s2)" },
+  gemini: { label: "Gemini CLI",  color: "var(--s3)" },
+};
+const ORDER = DATA.agents.filter(a => AGENT_META[a]);
+const LOC = DATA.locale === "zh-Hant" ? "zh-TW" : "en";
+
+const usd = n => n >= 100 ? "$" + n.toFixed(0) : n >= 1 ? "$" + n.toFixed(2) : "$" + n.toFixed(3);
+const axisUsd = n => n === 0 ? "$0" : n >= 1 ? "$" + Math.round(n) : "$" + n.toFixed(2);
+const tok = n =>
+  n >= 1e9 ? (n / 1e9).toFixed(2) + "B" :
+  n >= 1e6 ? (n / 1e6).toFixed(1) + "M" :
+  n >= 1e3 ? (n / 1e3).toFixed(0) + "k" : String(n);
+// quota percentages are floats (Codex sends 3.0; 100-7 becomes 92.99999…)
+const pct = n => {
+  const r = Math.round(n * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+};
+const esc = s => String(s).replace(/[&<>"]/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const sum = (row, key) => ORDER.reduce((a, k) => a + ((row.byAgent[k] || {})[key] || 0), 0);
+
+/* ---------- duration + severity helpers ---------- */
+function duration(seconds) {
+  if (seconds <= 0) return t("reset_now");
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (d) return t("window_days", d) + (h ? " " + t("window_hours", h) : "");
+  if (h) return t("window_hours", h) + (m ? " " + t("window_minutes", m) : "");
+  return t("window_minutes", Math.max(1, m));
+}
+const countdown = ts => t("reset_in", duration(Math.floor(ts - Date.now() / 1000)));
+function severity(leftPct) {
+  if (leftPct <= 20) return { cls: "critical", color: "var(--critical)", word: t("sev_low"), icon: "🔴" };
+  if (leftPct <= 50) return { cls: "warning", color: "var(--warning)", word: t("sev_watch"), icon: "🟡" };
+  return { cls: "good", color: "var(--good)", word: t("sev_ok"), icon: "🟢" };
+}
+function ago(epoch) {
+  const age = Math.max(0, Math.floor(Date.now() / 1000 - (epoch || 0)));
+  if (age < 90) return LOC === "zh-TW" ? "剛剛" : "just now";
+  return duration(age) + (LOC === "zh-TW" ? "前" : " ago");
+}
+const clockOf = ts => new Date(ts * 1000).toLocaleString(LOC,
+  { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+/* ---------- flatten both providers into one meter shape ---------- */
+function meterSpecs() {
+  const out = [], q = DATA.quota || {};
+  const claude = q.claude;
+  if (claude && claude.rate_limits) {
+    [["five_hour", "window_5h_long", "rolling_5h", "h5"],
+     ["seven_day", "window_7d_long", "rolling_7d", "d7"]].forEach(([key, labelKey, hintKey, histKey]) => {
+      const b = claude.rate_limits[key];
+      if (b && b.used_percentage != null) out.push({
+        source: "Claude Code", color: "var(--s1)", label: t(labelKey),
+        hint: t(hintKey), used: b.used_percentage, resets: b.resets_at,
+        captured: claude.captured_at, histKey,
+      });
+    });
+  }
+  const codex = q.codex;
+  if (codex && codex.windows) {
+    codex.windows.forEach(w => {
+      const hours = w.window_hours || 0;
+      out.push({
+        source: "Codex" + (codex.plan_type ? " · " + codex.plan_type : ""),
+        color: "var(--s2)",
+        label: hours >= 168 ? t("window_7d_long")
+             : hours <= 6 ? t("window_5h_long")
+             : t("window_hours", Math.round(hours)),
+        hint: hours >= 168 ? t("rolling_7d") : hours <= 6 ? t("rolling_5h") : "",
+        used: w.used_percentage, resets: w.resets_at,
+        captured: codex.captured_at, histKey: null,
+      });
+    });
+  }
+  return out;
+}
+
+/* ---------- burn rate: %/hour from the recent history tail ---------- */
+function burnRate(histKey) {
+  if (!histKey) return null;
+  const rows = (DATA.quotaHistory || []).filter(r => r[histKey] != null);
+  if (rows.length < 3) return null;
+  const now = Date.now() / 1000;
+  // Only the last 6 hours: a rolling window's older samples belong to a
+  // different burn regime and would flatten the estimate into uselessness.
+  const recent = rows.filter(r => now - r.t <= 6 * 3600);
+  const span = recent.length >= 3 ? recent : rows.slice(-6);
+  const first = span[0], last = span[span.length - 1];
+  const hours = (last.t - first.t) / 3600;
+  if (hours < 0.4) return null;
+  const rate = (last[histKey] - first[histKey]) / hours;
+  return rate > 0.05 ? rate : 0;   // flat or resetting counts as "not burning"
+}
+
+function renderVerdict(specs) {
+  const host = document.getElementById("verdict");
+  if (!specs.length) { host.innerHTML = ""; return; }
+
+  // The binding constraint is whichever window has least left.
+  const tight = specs.reduce((a, b) => (100 - a.used) <= (100 - b.used) ? a : b);
+  const left = Math.max(0, 100 - tight.used);
+  const sev = severity(left);
+  const leftText = pct(left) + "%";
+  const name = tight.source + " " + tight.label;
+
+  let clause = t("verdict_burn_unknown");
+  const rate = burnRate(tight.histKey);
+  if (rate !== null && tight.resets) {
+    const secsToReset = tight.resets - Date.now() / 1000;
+    if (rate === 0 || left / rate * 3600 >= secsToReset) {
+      clause = t("verdict_burn_safe");
+    } else {
+      clause = t("verdict_burn_risk",
+        duration(Math.round(secsToReset - (left / rate) * 3600)));
+    }
+  }
+
+  const key = left <= 20 ? "verdict_tight" : left <= 50 ? "verdict_watch" : "verdict_ok";
+  const text = t(key, name, leftText, clause);
+  const aside = tight.resets
+    ? countdown(tight.resets) + " · " + clockOf(tight.resets)
+    : "";
+
+  host.innerHTML = `<div class="verdict ${sev.cls}">
+    <span class="icon" aria-hidden="true">${sev.icon}</span>
+    <span><span class="text">${esc(text)}</span>${aside ? `<div class="aside num">${esc(aside)}</div>` : ""}</span>
+  </div>`;
+}
+
+function renderMeters() {
+  const host = document.getElementById("meters");
+  const specs = meterSpecs();
+  renderVerdict(specs);
+  if (!specs.length) {
+    host.innerHTML = `<div class="card"><p class="sub" style="margin:0">${esc(t("quota_empty"))}</p></div>`;
+    return;
+  }
+  host.innerHTML = specs.map(m => {
+    const left = Math.max(0, 100 - m.used), sev = severity(left);
+    return `<div class="card meter">
+      <div class="meter-top">
+        <span class="meter-label"><i class="dot" style="background:${m.color}"></i> ${esc(m.source)} · ${esc(m.label)}</span>
+        <span class="pill ${sev.cls}">${esc(sev.word)}</span>
+      </div>
+      ${m.hint ? `<div class="meter-hint">${esc(m.hint)}</div>` : ""}
+      <div class="meter-value num">${pct(left)}<span>${esc(t("remaining_suffix"))}</span></div>
+      <div class="track"><div class="fill" style="width:${m.used}%;background:${sev.color}"></div></div>
+      <div class="meter-foot">
+        <span class="num">${esc(t("used_n", pct(m.used)))}</span>
+        <span class="num" data-reset="${m.resets || 0}">${m.resets ? esc(countdown(m.resets)) : ""}</span>
+      </div>
+      <div class="meter-foot"><span>${esc(t("captured", ago(m.captured)))}</span>${m.resets ? `<span class="num">${esc(clockOf(m.resets))}</span>` : ""}</div>
+    </div>`;
+  }).join("");
+
+  setInterval(() => {
+    document.querySelectorAll("[data-reset]").forEach(el => {
+      const ts = +el.dataset.reset;
+      if (ts) el.textContent = countdown(ts);
+    });
+    renderVerdict(meterSpecs());
+  }, 30000);
+}
+
+/* ---------- burn-down, one small chart per window ----------
+   Deliberately not two series on one chart: blue and orange already mean
+   "Claude" and "Codex" further down this page, and reusing them here would
+   read as a different agent. Faceting beats inventing colour slots.        */
+function historyChart(host, rows, key, title) {
+  function draw() {
+    const W = Math.max(240, host.clientWidth), H = 150;
+    const M = { t: 10, r: 10, b: 22, l: 34 };
+    const pw = W - M.l - M.r, ph = H - M.t - M.b;
+    const pts = rows.filter(r => r[key] != null)
+                    .map(r => ({ t: r.t, left: Math.max(0, 100 - r[key]) }));
+    if (pts.length < 2) {
+      host.innerHTML = `<p class="sub" style="margin:0">${esc(
+        t(pts.length === 1 ? "history_building" : "history_building_plural", title, pts.length))}</p>`;
+      return;
+    }
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    const x = ts => M.l + (t1 === t0 ? pw : (ts - t0) / (t1 - t0) * pw);
+    const y = v => M.t + ph - (v / 100) * ph;
+
+    let s = "";
+    [0, 50, 100].forEach(v => {
+      s += `<line x1="${M.l}" y1="${y(v)}" x2="${W - M.r}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>`;
+      s += `<text x="${M.l - 7}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--ink-muted)" style="font-variant-numeric:tabular-nums">${v}%</text>`;
+    });
+    const line = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.left).toFixed(1)).join("");
+    s += `<path d="${line}L${x(t1).toFixed(1)} ${y(0)}L${x(t0).toFixed(1)} ${y(0)}Z" fill="var(--s1)" opacity="0.12"/>`;
+    s += `<path d="${line}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const last = pts[pts.length - 1];
+    // surface-coloured ring keeps the endpoint off the area fill
+    s += `<circle cx="${x(last.t).toFixed(1)}" cy="${y(last.left).toFixed(1)}" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>`;
+
+    const stamp = ts => new Date(ts * 1000).toLocaleString(LOC,
+      { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    s += `<text x="${M.l}" y="${H - 6}" font-size="10" fill="var(--ink-muted)">${esc(stamp(t0))}</text>`;
+    s += `<text x="${W - M.r}" y="${H - 6}" text-anchor="end" font-size="10" fill="var(--ink-muted)">${esc(stamp(t1))}</text>`;
+
+    host.innerHTML = `<div class="meter-label" style="margin-bottom:8px">${esc(title)} · ${esc(t("history_now"))} <b class="num">${pct(last.left)}%</b></div>
+      <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}">${s}</svg>`;
+  }
+  draw();
+  new ResizeObserver(draw).observe(host);
+}
+
+function renderHistory() {
+  const rows = DATA.quotaHistory || [];
+  const host = document.getElementById("history");
+  host.innerHTML = '<div class="card" id="hist-h5"></div><div class="card" id="hist-d7"></div>';
+  historyChart(document.getElementById("hist-h5"), rows, "h5", t("history_title", t("window_5h_long")));
+  historyChart(document.getElementById("hist-d7"), rows, "d7", t("history_title", t("window_7d_long")));
+}
+
+/* ---------- stat tiles ---------- */
+function tileFor(label, rows) {
+  const total = rows.reduce((a, r) => a + sum(r, "cost"), 0);
+  const per = ORDER.map(k => [k, rows.reduce((a, r) => a + ((r.byAgent[k] || {}).cost || 0), 0)])
+                   .filter(([, v]) => v > 0.0005);
+  const split = per.map(([k, v]) =>
+    `<span><i class="dot" style="background:${AGENT_META[k].color}"></i>${esc(AGENT_META[k].label)} <b class="num">${usd(v)}</b></span>`
+  ).join("") || `<span style="color:var(--ink-muted)">${esc(t("tile_none"))}</span>`;
+  return `<div class="tile"><span class="k">${esc(label)}</span><span class="v num">${usd(total)}</span><span class="split">${split}</span></div>`;
+}
+function renderTiles() {
+  const today = DATA.daily[DATA.daily.length - 1];
+  const lastWeek = DATA.weekly[DATA.weekly.length - 1];
+  const month = today.date.slice(0, 7);
+  document.getElementById("tiles").innerHTML = [
+    tileFor(t("tile_today", today.date), [today]),
+    tileFor(t("tile_week", lastWeek.date), [lastWeek]),
+    tileFor(t("tile_month", month), DATA.daily.filter(d => d.date.startsWith(month))),
+    tileFor(t("tile_all"), DATA.daily),
+  ].join("");
+}
+
+/* ---------- stacked bars ---------- */
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const exp = Math.pow(10, Math.floor(Math.log10(v))), n = v / exp;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * exp;
+}
+// round only the top: a stack's 4px finish belongs at its far end, not the baseline
+function topRounded(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h));
+  return `M${x} ${y + h}V${y + r}a${r} ${r} 0 0 1 ${r} ${-r}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}V${y + h}Z`;
+}
+
+function stackedChart(hostId, tipId, rows, labelFn) {
+  const host = document.getElementById(hostId), tip = document.getElementById(tipId);
+  function draw() {
+    const W = Math.max(320, host.clientWidth), H = 260;
+    const M = { t: 14, r: 10, b: 28, l: 54 };
+    const pw = W - M.l - M.r, ph = H - M.t - M.b;
+    const max = niceMax(Math.max(...rows.map(r => sum(r, "cost")), 0.001));
+    const step = pw / Math.max(rows.length, 1);
+    const bw = Math.max(2, Math.min(30, step - 3));
+    const y = v => M.t + ph - (v / max) * ph;
+
+    let s = "";
+    for (let i = 0; i <= 4; i++) {
+      const v = max * i / 4, yy = y(v);
+      s += `<line x1="${M.l}" y1="${yy}" x2="${W - M.r}" y2="${yy}" stroke="var(--grid)" stroke-width="1"/>`;
+      s += `<text x="${M.l - 9}" y="${yy + 4}" text-anchor="end" font-size="11" fill="var(--ink-muted)" style="font-variant-numeric:tabular-nums">${axisUsd(v)}</text>`;
+    }
+    s += `<line x1="${M.l}" y1="${M.t + ph}" x2="${W - M.r}" y2="${M.t + ph}" stroke="var(--axis)" stroke-width="1"/>`;
+
+    rows.forEach((row, i) => {
+      const x = M.l + step * i + step / 2 - bw / 2;
+      const stack = ORDER.map(k => [k, (row.byAgent[k] || {}).cost || 0]).filter(([, v]) => v > 0);
+      let acc = 0;
+      const topIdx = stack.length - 1;
+      stack.forEach(([k, v], si) => {
+        const y0 = y(acc + v), y1 = y(acc);
+        // 2px of surface between segments so adjacent fills stay legible
+        const h = Math.max(1, y1 - y0 - (si < topIdx ? 2 : 0));
+        s += si === topIdx
+          ? `<path d="${topRounded(x, y0, bw, h, 4)}" fill="${AGENT_META[k].color}"/>`
+          : `<rect x="${x}" y="${y0}" width="${bw}" height="${h}" fill="${AGENT_META[k].color}"/>`;
+        acc += v;
+      });
+    });
+
+    const ticks = Math.min(rows.length, Math.max(2, Math.floor(pw / 88)));
+    for (let i = 0; i < ticks; i++) {
+      const idx = Math.round(i * (rows.length - 1) / Math.max(ticks - 1, 1));
+      s += `<text x="${M.l + step * idx + step / 2}" y="${H - 9}" text-anchor="middle" font-size="11" fill="var(--ink-muted)" style="font-variant-numeric:tabular-nums">${esc(labelFn(rows[idx].date))}</text>`;
+    }
+
+    s += `<rect id="${hostId}-cross" x="0" y="${M.t}" width="${step}" height="${ph}" fill="var(--wash)" opacity="0" pointer-events="none"/>`;
+    rows.forEach((row, i) => {
+      s += `<rect class="hit" data-i="${i}" x="${M.l + step * i}" y="${M.t}" width="${step}" height="${ph}" fill="transparent"/>`;
+    });
+
+    host.querySelector("svg")?.remove();
+    host.insertAdjacentHTML("afterbegin",
+      `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(t("daily_heading"))}">${s}</svg>`);
+
+    const cross = host.querySelector(`#${hostId}-cross`);
+    host.querySelectorAll(".hit").forEach(hit => {
+      hit.addEventListener("mouseenter", () => {
+        const row = rows[+hit.dataset.i];
+        const lines = ORDER.filter(k => (row.byAgent[k] || {}).cost > 0).map(k =>
+          `<div class="row"><em><i class="dot" style="background:${AGENT_META[k].color}"></i>${esc(AGENT_META[k].label)}</em><b class="num">${usd(row.byAgent[k].cost)}</b></div>`
+        ).join("") || `<div class="row"><em>${esc(t("tile_none"))}</em></div>`;
+        tip.innerHTML = `<b class="num">${esc(row.date)}</b>${lines}`
+          + `<div class="row" style="margin-top:4px;border-top:1px solid var(--hairline);padding-top:4px"><em>${esc(t("total_label"))}</em><b class="num">${usd(sum(row, "cost"))}</b></div>`
+          + `<div class="row"><em>${esc(t("tokens_label"))}</em><b class="num">${tok(sum(row, "tokens"))}</b></div>`;
+        cross.setAttribute("x", hit.getAttribute("x"));
+        cross.setAttribute("opacity", "1");
+        const scale = host.clientWidth / W;
+        tip.style.left = (+hit.getAttribute("x") + step / 2) * scale + "px";
+        tip.style.top = (M.t - 6) * scale + "px";
+        tip.style.opacity = "1";
+      });
+    });
+    host.addEventListener("mouseleave", () => { tip.style.opacity = "0"; cross.setAttribute("opacity", "0"); });
+  }
+  draw();
+  new ResizeObserver(draw).observe(host);
+}
+
+/* ---------- model token share ---------- */
+function modelChart() {
+  const host = document.getElementById("model-chart"), tip = document.getElementById("model-tip");
+  const rows = DATA.models;
+  function draw() {
+    const W = Math.max(320, host.clientWidth), rowH = 30;
+    const M = { t: 6, r: 78, b: 6, l: Math.min(210, Math.max(130, W * 0.28)) };
+    const H = M.t + rows.length * rowH + M.b, pw = W - M.l - M.r;
+    const max = Math.max(...rows.map(r => r.tokens), 1);
+    let s = "";
+    rows.forEach((m, i) => {
+      const y = M.t + i * rowH, bh = 14, w = Math.max(2, (m.tokens / max) * pw);
+      s += `<text x="${M.l - 12}" y="${y + rowH / 2 + 4}" text-anchor="end" font-size="12" fill="var(--ink-2)">${esc(m.name)}</text>`;
+      // horizontal bars finish on the right, so only that edge is rounded
+      s += `<path d="M${M.l} ${y + (rowH - bh) / 2}h${w - 4}a4 4 0 0 1 4 4v${bh - 8}a4 4 0 0 1 -4 4h${-(w - 4)}Z" fill="${AGENT_META[m.agent].color}" class="hit" data-i="${i}"/>`;
+      s += `<text x="${M.l + w + 10}" y="${y + rowH / 2 + 4}" font-size="12" fill="var(--ink-2)" style="font-variant-numeric:tabular-nums">${tok(m.tokens)}</text>`;
+    });
+    host.querySelector("svg")?.remove();
+    host.insertAdjacentHTML("afterbegin",
+      `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(t("models_heading"))}">${s}</svg>`);
+    host.querySelectorAll(".hit").forEach(el => {
+      el.addEventListener("mouseenter", ev => {
+        const m = rows[+el.dataset.i];
+        tip.innerHTML = `<b>${esc(m.name)}</b>`
+          + `<div class="row"><em><i class="dot" style="background:${AGENT_META[m.agent].color}"></i>${esc(AGENT_META[m.agent].label)}</em></div>`
+          + `<div class="row"><em>${esc(t("tokens_label"))}</em><b class="num">${m.tokens.toLocaleString()}</b></div>`;
+        const box = host.getBoundingClientRect();
+        tip.style.left = (ev.clientX - box.left) + "px";
+        tip.style.top = (ev.clientY - box.top - 8) + "px";
+        tip.style.opacity = "1";
+      });
+    });
+    host.addEventListener("mouseleave", () => { tip.style.opacity = "0"; });
+  }
+  draw();
+  new ResizeObserver(draw).observe(host);
+}
+
+/* ---------- table: also the relief path for low-contrast fills ---------- */
+function renderTable(rows) {
+  const head = ORDER.map(k => `<th>${esc(AGENT_META[k].label)}</th>`).join("");
+  const body = rows.slice().reverse().map(r => `<tr>
+    <td class="num">${esc(r.date)}</td>
+    ${ORDER.map(k => `<td class="num">${(r.byAgent[k] || {}).cost ? usd(r.byAgent[k].cost) : "—"}</td>`).join("")}
+    <td class="num"><b>${usd(sum(r, "cost"))}</b></td>
+    <td class="num">${tok(sum(r, "tokens"))}</td></tr>`).join("");
+  document.getElementById("tablewrap").innerHTML =
+    `<table><thead><tr><th>${esc(t("col_date"))}</th>${head}<th>${esc(t("col_total"))}</th><th>${esc(t("col_tokens"))}</th></tr></thead>
+     <tbody>${body}</tbody>
+     <tfoot><tr><td>${esc(t("col_sum"))}</td>${ORDER.map(k =>
+       `<td class="num">${usd(rows.reduce((a, r) => a + ((r.byAgent[k] || {}).cost || 0), 0))}</td>`).join("")}
+       <td class="num">${usd(rows.reduce((a, r) => a + sum(r, "cost"), 0))}</td>
+       <td class="num">${tok(rows.reduce((a, r) => a + sum(r, "tokens"), 0))}</td></tr></tfoot></table>`;
+}
+
+/* ---------- assemble ---------- */
+document.title = t("page_title");
+document.getElementById("eyebrow").textContent = t("page_eyebrow");
+document.getElementById("heading").textContent = t("page_heading");
+document.getElementById("intro").innerHTML = t("page_intro");
+document.getElementById("generated").textContent = t("generated_at", DATA.generatedAt, DATA.daily.length);
+[["quota-heading", "quota_heading"], ["quota-note", "quota_note"],
+ ["history-heading", "history_heading"], ["history-note", "history_note"],
+ ["cost-heading", "cost_heading"], ["cost-note", "cost_note"],
+ ["daily-heading", "daily_heading"], ["daily-note", "daily_note"],
+ ["weekly-heading", "weekly_heading"], ["weekly-note", "weekly_note"],
+ ["models-heading", "models_heading"], ["models-note", "models_note"],
+ ["table-heading", "table_heading"]].forEach(([id, key]) => {
+  document.getElementById(id).textContent = t(key);
+});
+document.getElementById("quota-live-note").innerHTML = t("quota_live_note", esc(DATA.codexSessionsPath));
+document.getElementById("footer").innerHTML = t("rebuild_hint", esc(DATA.rebuildCommand));
+
+renderMeters();
+renderHistory();
+renderTiles();
+
+document.getElementById("legend").innerHTML = ORDER.map(k =>
+  `<span><i class="dot" style="background:${AGENT_META[k].color}"></i>${esc(AGENT_META[k].label)}</span>`).join("");
+
+const RANGES = [["range_7", 7], ["range_30", 30], ["range_90", 90], ["range_all", 0]];
+function applyRange(n) {
+  const rows = n ? DATA.daily.slice(-n) : DATA.daily;
+  document.getElementById("daily-chart").querySelector("svg")?.remove();
+  stackedChart("daily-chart", "daily-tip", rows, d => d.slice(5));
+  renderTable(rows);
+  document.querySelectorAll("#ranges button").forEach(b =>
+    b.setAttribute("aria-pressed", String(+b.dataset.n === n)));
+}
+document.getElementById("ranges").innerHTML = RANGES.map(([key, n]) =>
+  `<button class="range" data-n="${n}" aria-pressed="false">${esc(t(key))}</button>`).join("");
+document.querySelectorAll("#ranges button").forEach(b =>
+  b.addEventListener("click", () => applyRange(+b.dataset.n)));
+applyRange(30);
+
+stackedChart("weekly-chart", "weekly-tip", DATA.weekly, d => d.slice(5));
+modelChart();
+
+const toggle = document.getElementById("table-toggle");
+toggle.textContent = t("table_show");
+toggle.addEventListener("click", () => {
+  const wrap = document.getElementById("tablewrap");
+  const opening = wrap.hasAttribute("hidden");
+  wrap.toggleAttribute("hidden", !opening);
+  toggle.setAttribute("aria-expanded", String(opening));
+  toggle.textContent = opening ? t("table_hide") : t("table_show");
+});
+</script>

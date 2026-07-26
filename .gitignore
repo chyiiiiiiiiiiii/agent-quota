@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+# Generated output and local state — never commit your own usage numbers
+dashboard.html
+quota.json
+quota-history.jsonl
+alert-state.json
+locale

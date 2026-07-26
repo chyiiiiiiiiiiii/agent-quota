@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Rebuild the dashboard hourly.
+
+  Replace REPO_PATH and HOME_PATH below, then:
+      cp this file to ~/Library/LaunchAgents/com.agent-quota.dashboard.plist
+      launchctl load ~/Library/LaunchAgents/com.agent-quota.dashboard.plist
+
+  This only rebuilds the local HTML file. It cannot push anywhere.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.agent-quota.dashboard</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>REPO_PATH/build_dashboard.py</string>
+    </array>
+
+    <!-- launchd starts with a minimal PATH. build_dashboard.py locates ccusage
+         on its own, so this is only a fallback for unusual installs. -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+
+    <key>StartInterval</key>
+    <integer>3600</integer>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>HOME_PATH/Library/Logs/agent-quota.log</string>
+    <key>StandardErrorPath</key>
+    <string>HOME_PATH/Library/Logs/agent-quota.log</string>
+
+    <key>KeepAlive</key>
+    <false/>
+</dict>
+</plist>
