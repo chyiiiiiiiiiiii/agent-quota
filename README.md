@@ -69,7 +69,7 @@ and [ccusage](https://github.com/ryoppippi/ccusage) for the cost half:
 `npm i -g ccusage`.
 
 ```sh
-git clone https://github.com/YOUR-NAME/agent-quota.git ~/agent-quota
+git clone https://github.com/chyiiiiiiiiiiii/agent-quota.git ~/agent-quota
 ```
 
 **Status bar** — in `~/.claude/settings.json`:
