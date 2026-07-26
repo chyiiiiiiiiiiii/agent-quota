@@ -75,6 +75,19 @@ git clone https://github.com/chyiiiiiiiiiiii/agent-quota.git ~/agent-quota
 python3 ~/agent-quota/install.py
 ```
 
+Or, if you would rather not type two commands:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/chyiiiiiiiiiiii/agent-quota/main/install.sh | sh
+```
+
+Piping a script from the internet into a shell is a fair thing to refuse, which
+is why the clone above is the documented primary path — the one-liner only saves
+you the clone. It clones to `~/agent-quota` (override with `AGENT_QUOTA_SRC`),
+refuses to touch a directory that is not this repo, and updates in place when
+re-run, so it doubles as the upgrade command. Pass flags through with
+`sh -s -- --dry-run`.
+
 The installer patches `~/.claude/settings.json` for you: it parses the file, adds
 the status line and the quota hook, and writes everything else back untouched. It
 backs up first, tells you the backup path, and is safe to re-run — a second run
@@ -103,6 +116,12 @@ directly: `python3 quota_alert.py --test`.
 
 <details>
 <summary>Wiring it by hand instead</summary>
+
+`python3 install.py --print-config` prints the exact JSON to merge, generated from
+the same values the installer would write — so the manual path cannot drift from
+the automatic one. It prints a fragment rather than a whole file, because a
+complete object invites replacing a settings.json that already has your own keys
+in it.
 
 **Status bar** — in `~/.claude/settings.json`:
 

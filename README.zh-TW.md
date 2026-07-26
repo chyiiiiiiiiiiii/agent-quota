@@ -68,6 +68,17 @@ git clone https://github.com/chyiiiiiiiiiiii/agent-quota.git ~/agent-quota
 python3 ~/agent-quota/install.py
 ```
 
+不想打兩行的話：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/chyiiiiiiiiiiii/agent-quota/main/install.sh | sh
+```
+
+把網路上的腳本直接餵給 shell，這件事本來就有人會拒絕，所以上面的 clone 才是文件的主路徑 ——
+這條一行版只是幫你省掉 clone。它會裝到 `~/agent-quota`（用 `AGENT_QUOTA_SRC` 覆寫）、
+遇到不是這個 repo 的目錄會直接拒絕、重跑是原地更新所以也可以當升級指令用。
+要帶參數就 `sh -s -- --dry-run`。
+
 安裝腳本會幫你改 `~/.claude/settings.json`：它是把檔案 parse 進來、加上狀態列與額度 hook、
 其他設定原樣寫回。動手前先備份並告訴你備份路徑，而且可以重複執行 —— 第二次跑是替換自己的
 條目，不會疊出第二份。如果你已經有別的 statusLine，它會講出來然後什麼都不做，不會蓋掉你的選擇。
@@ -90,6 +101,10 @@ Codex 讀取器與 dashboard —— 不對的項目會直接印出修法。通�
 
 <details>
 <summary>改用手動設定</summary>
+
+`python3 install.py --print-config` 會印出要合併的 JSON，而且是用安裝腳本會寫入的同一份值
+產生的 —— 所以手動路徑不可能跟自動路徑漂掉。它印的是片段而不是完整檔案，因為印一個完整的
+物件會誘導人整份取代掉自己本來就有東西的 settings.json。
 
 **狀態列** —— 寫進 `~/.claude/settings.json`：
 

@@ -162,7 +162,23 @@ def main():
                         help="remove the status line and hook this tool installed")
     parser.add_argument("--dry-run", action="store_true",
                         help="print what would change and exit")
+    parser.add_argument("--print-config", action="store_true",
+                        help="print the JSON to paste in by hand, and exit")
     args = parser.parse_args()
+
+    if args.print_config:
+        # Printed from the same values the installer would write, so the manual
+        # path can never drift from the automatic one.
+        status, hook = desired(args.no_alert)
+        blob = {"statusLine": status}
+        if hook:
+            blob["hooks"] = {"Stop": [{"matcher": "*", "hooks": [hook]}]}
+        print("// merge into %s" % DEFAULT_SETTINGS)
+        # Strip the outer braces: this is a fragment to merge, not a whole file,
+        # and printing a complete object invites someone to replace their file.
+        body = json.dumps(blob, indent=2, ensure_ascii=False)
+        print("\n".join(body.splitlines()[1:-1]) + ",")
+        return 0
 
     path = os.path.abspath(os.path.expanduser(args.settings))
     settings, existed = load_settings(path)
