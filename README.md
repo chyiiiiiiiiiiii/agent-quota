@@ -72,7 +72,37 @@ and [ccusage](https://github.com/ryoppippi/ccusage) for the cost half:
 
 ```sh
 git clone https://github.com/chyiiiiiiiiiiii/agent-quota.git ~/agent-quota
+python3 ~/agent-quota/install.py
 ```
+
+The installer patches `~/.claude/settings.json` for you: it parses the file, adds
+the status line and the quota hook, and writes everything else back untouched. It
+backs up first, tells you the backup path, and is safe to re-run — a second run
+replaces its own entries rather than appending a duplicate. If another status line
+is already configured it says so and changes nothing, rather than overwriting a
+choice you made.
+
+```sh
+python3 install.py --dry-run     # show the changes, write nothing
+python3 install.py --no-alert    # status line only
+python3 install.py --uninstall   # remove both again
+```
+
+Then restart Claude Code (or open `/hooks` once) so it reloads settings, and send
+any message. To confirm the whole chain:
+
+```sh
+python3 ~/agent-quota/doctor.py
+```
+
+It checks the interpreter, ccusage, both settings entries, whether a snapshot has
+actually been written, how many burn-down samples exist, the Codex reader and the
+dashboard — and prints the fix for anything that is not right. Notification
+permission is the one thing macOS will not let a program query, so test it
+directly: `python3 quota_alert.py --test`.
+
+<details>
+<summary>Wiring it by hand instead</summary>
 
 **Status bar** — in `~/.claude/settings.json`:
 
@@ -99,6 +129,8 @@ cycle, so it stays worth reading:
 
 macOS delivers these through `osascript`, so the terminal app needs notification
 permission in System Settings — otherwise the hook runs and stays silent.
+
+</details>
 
 **Dashboard**:
 

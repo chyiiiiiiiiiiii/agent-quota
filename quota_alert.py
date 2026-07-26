@@ -76,6 +76,15 @@ def load(path, default):
 
 
 def main():
+    # --test fires one notification regardless of thresholds. macOS gives no way
+    # to query notification permission, so the only honest check is to send one.
+    if "--test" in sys.argv:
+        S = i18n.Strings()
+        notify(S("alert_title", S("window_7d_long"), 12), S("alert_body", 88, 85))
+        print("Sent a test notification. If no banner appeared, allow "
+              "notifications for your terminal in System Settings.")
+        return 0
+
     sys.stdin.read()  # hook payload is unused, but must be drained
 
     quota = load(paths.QUOTA_SNAPSHOT, None)

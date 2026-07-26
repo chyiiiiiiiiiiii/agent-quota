@@ -65,7 +65,31 @@ Opus 5 · high │ 5小時 剩 96% ↻2小時 │ 本週 剩 11% ↻20小時 │
 
 ```sh
 git clone https://github.com/chyiiiiiiiiiiii/agent-quota.git ~/agent-quota
+python3 ~/agent-quota/install.py
 ```
+
+安裝腳本會幫你改 `~/.claude/settings.json`：它是把檔案 parse 進來、加上狀態列與額度 hook、
+其他設定原樣寫回。動手前先備份並告訴你備份路徑，而且可以重複執行 —— 第二次跑是替換自己的
+條目，不會疊出第二份。如果你已經有別的 statusLine，它會講出來然後什麼都不做，不會蓋掉你的選擇。
+
+```sh
+python3 install.py --dry-run     # 只顯示會改什麼，不寫入
+python3 install.py --no-alert    # 只裝狀態列，不裝通知
+python3 install.py --uninstall   # 兩個都移除
+```
+
+接著重開 Claude Code（或開一次 `/hooks`）讓它重讀設定，然後送任何訊息。要確認整條鏈都通：
+
+```sh
+python3 ~/agent-quota/doctor.py
+```
+
+它會檢查 Python、ccusage、兩個設定條目、快照到底有沒有被寫出來、軌跡累積了幾筆、
+Codex 讀取器與 dashboard —— 不對的項目會直接印出修法。通知權限是 macOS 唯一不讓程式查詢的，
+所以用實測代替：`python3 quota_alert.py --test`。
+
+<details>
+<summary>改用手動設定</summary>
 
 **狀態列** —— 寫進 `~/.claude/settings.json`：
 
@@ -92,6 +116,8 @@ git clone https://github.com/chyiiiiiiiiiiii/agent-quota.git ~/agent-quota
 
 macOS 是透過 `osascript` 發通知，所以終端機 App 需要在「系統設定 → 通知」裡被允許 ——
 沒開的話 hook 會照跑，但你什麼都不會看到。
+
+</details>
 
 **Dashboard**：
 
