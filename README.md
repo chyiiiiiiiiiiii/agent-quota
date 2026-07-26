@@ -1,5 +1,7 @@
 # agent-quota
 
+**English** · [繁體中文](README.zh-TW.md)
+
 **See how much subscription quota you have left — in your status bar, before you hit the wall.**
 
 Every usage tool for Claude Code and Codex measures *cost*: tokens consumed, dollars at
@@ -109,6 +111,10 @@ To rebuild it hourly, copy `launchd/com.agent-quota.dashboard.plist.template`, r
 the two placeholder paths, drop it in `~/Library/LaunchAgents/`, and
 `launchctl load` it.
 
+⚠️ Do **not** keep the repo in `~/Desktop`. macOS TCC blocks launchd-spawned
+processes from the Desktop folder (`Operation not permitted`), so the schedule
+fails silently. Somewhere like `~/Developer` is fine.
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -120,7 +126,8 @@ the two placeholder paths, drop it in `~/Library/LaunchAgents/`, and
 
 Nothing hardcodes a home directory, and `ccusage` is located by searching `PATH`, nvm,
 Volta, Bun and Homebrew — pinning an nvm version directory breaks on the next
-`nvm install`.
+`nvm install`. It is also a Node shim, so the child process needs `node` from that
+same bin directory on its PATH or it exits 127.
 
 ## Language
 
@@ -173,14 +180,6 @@ Things that look like details but are load-bearing:
   status bar keeps working — that degradation is deliberate, but you will need a patch.
 - **`/usage` and `/status` remain authoritative.** Run them in-session when you need a
   live number rather than a snapshot.
-
-## 繁體中文
-
-`ccusage` 這類工具算的是**成本**，不是訂閱**額度**。訂閱制真正該問的是「還剩多少、撐不撐到重置」——
-兩個 CLI 都知道答案，但都沒放在你會看到的地方。
-
-這個專案把它撈出來：狀態列顯示 5 小時 / 每週額度剩餘與重置倒數，dashboard 看兩家的完整狀況與消耗軌跡，
-週額度快用完時發系統通知。資料來源與安裝步驟同上；UI 跟隨系統語言，目前有英文與繁體中文。
 
 ## License
 
