@@ -89,6 +89,30 @@ def run():
         else:
             check("status line", OK, cmd)
 
+    # --- is a project overriding it? ---
+    # Project settings win over ~/.claude/settings.json, so a repo that ships its
+    # own statusLine silently switches agent-quota off for every session opened in
+    # it — and the snapshot the dashboard and the alert read stops being written.
+    # Only the current directory is checked; run this from a project to test it.
+    overrides = []
+    for name in ("settings.json", "settings.local.json"):
+        local = os.path.join(os.getcwd(), ".claude", name)
+        try:
+            with open(local) as fh:
+                cmd = (json.load(fh).get("statusLine") or {}).get("command", "")
+        except (IOError, OSError, ValueError):
+            continue
+        if cmd and "statusline.py" not in cmd:
+            overrides.append((local, cmd))
+    if overrides:
+        check("project override", FAIL,
+              "%s sets statusLine to %s" % (overrides[0][0], overrides[0][1]),
+              "remove the statusLine key from %s so the global one applies"
+              % ", ".join(f for f, _ in overrides))
+    else:
+        check("project override", OK, "none in %s/.claude" % os.getcwd())
+
+    if isinstance(blob, dict):
         hooks = [h.get("command", "")
                  for g in (blob.get("hooks", {}).get("Stop") or [])
                  for h in g.get("hooks", [])]
